@@ -7,7 +7,9 @@ import root-cpp
 -- Record type mappings
 -------------------------
 
+data Cpp => FileKind = "FileKind"
 record Cpp => FileStat = "FileStat"
+record Cpp => FileInfo = "FileInfo"
 record Cpp => ProcessResult = "ProcessResult"
 record Cpp => ProcessInfo = "ProcessInfo"
 record Cpp => MemInfo = "MemInfo"
@@ -70,6 +72,7 @@ source Cpp from "shell.hpp"
     , "morloc_write_bytes" as writeBytes
     , "morloc_read_head" as readHead
     , "morloc_stat" as stat
+    , "morloc_lstat_info" as lstatInfo
     , "morloc_file_size" as fileSize
     , "morloc_path_exists" as pathExists
     , "morloc_is_file" as isFile
@@ -117,3 +120,11 @@ sigCONT = 18
 sigUSR1 = 10
 sigUSR2 = 12
 sigALRM = 14
+
+
+-- File status
+----------------
+
+lstatInfo :: Path -> <IO> FileInfo
+
+fileInfo p = @try (lstatInfo p)

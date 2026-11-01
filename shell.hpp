@@ -112,6 +112,24 @@ struct LoadInfo {
     double load15;
 };
 
+enum class FileKind : uint8_t {
+    RegularFile, Directory, Symlink, Fifo, Socket, CharDevice, BlockDevice
+};
+
+struct FileInfo {
+    FileKind kind;
+    int64_t size;
+    int64_t allocated;
+    uint32_t mode;
+    uint32_t uid;
+    uint32_t gid;
+    uint64_t nlinks;
+    uint64_t device;
+    uint64_t inode;
+    int64_t mtime;
+    int64_t ctime;
+};
+
 struct DirEntry {
     std::string name;
     std::string path;
@@ -301,9 +319,32 @@ static std::string get_group(gid_t gid) {
     return std::to_string(gid);
 }
 
-static FileStat stat_path(const std::string& p) {
+static struct stat lstat_or_throw(const std::string& p) {
     struct stat st;
-    lstat(p.c_str(), &st);
+    if (p.find('\0') != std::string::npos)
+        throw std::runtime_error("cannot read the status of '" + p + "': path holds a NUL byte");
+    if (lstat(p.c_str(), &st) != 0)
+        throw std::runtime_error("cannot read the status of '" + p + "': " + std::strerror(errno));
+    return st;
+}
+
+static int64_t micros(const struct timespec& t) {
+    return static_cast<int64_t>(t.tv_sec) * 1000000 + static_cast<int64_t>(t.tv_nsec) / 1000;
+}
+
+static FileKind file_kind(const std::string& p, mode_t m) {
+    if (S_ISREG(m)) return FileKind::RegularFile;
+    if (S_ISDIR(m)) return FileKind::Directory;
+    if (S_ISLNK(m)) return FileKind::Symlink;
+    if (S_ISFIFO(m)) return FileKind::Fifo;
+    if (S_ISSOCK(m)) return FileKind::Socket;
+    if (S_ISCHR(m)) return FileKind::CharDevice;
+    if (S_ISBLK(m)) return FileKind::BlockDevice;
+    throw std::runtime_error("'" + p + "' has an unknown file type");
+}
+
+static FileStat stat_path(const std::string& p) {
+    struct stat st = lstat_or_throw(p);
     FileStat fs;
     fs.size = static_cast<int64_t>(st.st_size);
     fs.mtime = static_cast<int64_t>(st.st_mtime);
@@ -672,6 +713,31 @@ inline std::vector<std::string> morloc_read_head(const std::string& p, int n) {
 
 inline FileStat morloc_stat(const std::string& p) {
     return morloc_shell_internal::stat_path(p);
+}
+
+inline FileInfo morloc_lstat_info(const std::string& p) {
+    using namespace morloc_shell_internal;
+    struct stat st = lstat_or_throw(p);
+#ifdef __APPLE__
+    const struct timespec& mt = st.st_mtimespec;
+    const struct timespec& ct = st.st_ctimespec;
+#else
+    const struct timespec& mt = st.st_mtim;
+    const struct timespec& ct = st.st_ctim;
+#endif
+    FileInfo i;
+    i.kind = file_kind(p, st.st_mode);
+    i.size = static_cast<int64_t>(st.st_size);
+    i.allocated = static_cast<int64_t>(st.st_blocks) * 512;
+    i.mode = static_cast<uint32_t>(st.st_mode & 07777);
+    i.uid = static_cast<uint32_t>(st.st_uid);
+    i.gid = static_cast<uint32_t>(st.st_gid);
+    i.nlinks = static_cast<uint64_t>(st.st_nlink);
+    i.device = static_cast<uint64_t>(st.st_dev);
+    i.inode = static_cast<uint64_t>(st.st_ino);
+    i.mtime = micros(mt);
+    i.ctime = micros(ct);
+    return i;
 }
 
 inline int64_t morloc_file_size(const std::string& p) {
