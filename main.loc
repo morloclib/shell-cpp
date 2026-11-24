@@ -105,26 +105,3 @@ source Cpp from "shell.hpp"
     , "morloc_environ" as environ
     , "morloc_has_env" as hasEnv
     )
-
-
--- Signal constants
----------------------
-
-sigHUP = 1
-sigINT = 2
-sigQUIT = 3
-sigKILL = 9
-sigTERM = 15
-sigSTOP = 19
-sigCONT = 18
-sigUSR1 = 10
-sigUSR2 = 12
-sigALRM = 14
-
-
--- File status
-----------------
-
-lstatInfo :: Path -> <IO> FileInfo
-
-fileInfo p = @try (lstatInfo p)
