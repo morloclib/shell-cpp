@@ -1,4 +1,4 @@
-module test-shell-cpp (test)
+module shell-cpp.test (test)
 
 import shell.test (test)
 import shell-cpp

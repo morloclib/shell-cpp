@@ -1,4 +1,5 @@
 name: shell-cpp
+library: std
 version: 0.3.0
 homepage: https://github.com/morloclib/shell-cpp
 synopsis: C++ implementations for shell operations
